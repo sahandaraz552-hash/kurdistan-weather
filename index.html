@@ -1,0 +1,939 @@
+
+<!DOCTYPE html>
+<html lang="ku" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>نەخشەی کەشوهەوا، لافاو و بەفری کوردستان (Live)</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Google Fonts: Vazirmatn & Noto Sans Arabic -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;500;600;700;800&family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Leaflet.js CSS & JS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        kurdish: ['Vazirmatn', 'Noto Sans Arabic', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        * {
+            font-family: 'Vazirmatn', 'Noto Sans Arabic', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            width: 100%;
+            overflow: hidden;
+            background-color: #090e1a;
+        }
+        #map {
+            height: 100vh;
+            width: 100vw;
+            z-index: 1;
+            background: #0f172a;
+        }
+
+        /* Glassmorphism */
+        .glass {
+            background: rgba(15, 23, 42, 0.86);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+        }
+
+        /* Hide Scrollbar */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* City Marker Card on Map */
+        .city-marker-card {
+            background: rgba(15, 23, 42, 0.94);
+            border: 1.5px solid rgba(255, 255, 255, 0.28);
+            border-radius: 14px;
+            padding: 5px 10px;
+            color: #fff;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+            backdrop-filter: blur(8px);
+            white-space: nowrap;
+            cursor: pointer;
+            transition: transform 0.2s ease, border-color 0.2s ease;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2px;
+        }
+        .city-marker-card:hover {
+            transform: scale(1.1);
+            border-color: #38bdf8;
+        }
+
+        /* Neighborhood Label on Map */
+        .neighborhood-label {
+            background: rgba(15, 23, 42, 0.88);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            border-radius: 10px;
+            padding: 2px 7px;
+            color: #f8fafc;
+            font-size: 11px;
+            font-weight: 700;
+            white-space: nowrap;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.45);
+            pointer-events: none;
+        }
+
+        /* Leaflet Zoom Control */
+        .leaflet-control-zoom {
+            border: none !important;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.45) !important;
+            border-radius: 14px !important;
+            overflow: hidden;
+            margin-bottom: 96px !important;
+            margin-left: 14px !important;
+        }
+        @media (min-width: 768px) {
+            .leaflet-control-zoom { margin-bottom: 24px !important; }
+        }
+        .leaflet-control-zoom a {
+            background: rgba(15, 23, 42, 0.9) !important;
+            color: #fff !important;
+            border-bottom: 1px solid rgba(255,255,255,0.12) !important;
+            width: 38px !important;
+            height: 38px !important;
+            line-height: 38px !important;
+            font-size: 18px !important;
+        }
+        .leaflet-control-zoom a:hover { background: #1e293b !important; }
+
+        /* Leaflet Popup */
+        .leaflet-popup-content-wrapper {
+            background: rgba(15, 23, 42, 0.96) !important;
+            color: #f8fafc !important;
+            border: 1px solid rgba(255, 255, 255, 0.2) !important;
+            border-radius: 18px !important;
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65) !important;
+            padding: 2px !important;
+            font-family: 'Vazirmatn', sans-serif !important;
+        }
+        .leaflet-popup-tip { background: rgba(15, 23, 42, 0.96) !important; }
+        .leaflet-popup-close-button {
+            color: #94a3b8 !important;
+            font-size: 18px !important;
+            padding: 6px 8px 0 0 !important;
+        }
+        .leaflet-attribution-flag { display: none !important; }
+    </style>
+</head>
+<body class="text-slate-100 select-none">
+
+    <!-- MAP -->
+    <div id="map"></div>
+
+    <!-- TOP HEADER & CONTROLS -->
+    <header class="fixed top-0 left-0 right-0 z-[1000] p-2.5 sm:p-3.5 pointer-events-none">
+        <div class="max-w-7xl mx-auto flex flex-col gap-2">
+            
+            <!-- Live Source Banner + Controls -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pointer-events-auto">
+                <!-- Title & Live Badge -->
+                <div class="glass rounded-2xl px-3.5 py-2 flex items-center gap-3 shadow-2xl">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-blue-700 flex items-center justify-center shadow-lg shadow-blue-500/30 shrink-0">
+                        <i class="fa-solid fa-cloud-showers-heavy text-white text-lg"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-sm sm:text-base font-extrabold text-white leading-tight flex items-center gap-2">
+                            نەخشەی کەشوهەوا و مەترسی کوردستان
+                            <span class="inline-flex items-center gap-1 text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/35 px-2 py-0.5 rounded-full">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                                LIVE
+                            </span>
+                        </h1>
+                        <p id="liveBannerText" class="text-[11px] text-emerald-300/95 font-semibold mt-0.5">
+                            داتای ڕاستەوخۆ وەردەگیرێت...
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Map Layer & Refresh -->
+                <div class="flex items-center gap-2">
+                    <button onclick="fetchLiveWeather()" title="نوێکردنەوەی داتا" class="glass hover:bg-slate-800 text-white px-3 h-10 rounded-xl flex items-center gap-1.5 transition shadow-lg active:scale-95 text-xs font-bold">
+                        <i id="refreshIcon" class="fa-solid fa-rotate text-sky-400"></i>
+                        <span class="hidden sm:inline">نوێکردنەوەی داتا</span>
+                    </button>
+
+                    <div class="glass rounded-xl p-1 flex items-center gap-1 shadow-lg">
+                        <button onclick="switchBasemap('street')" id="btnMapStreet" class="basemap-btn px-2.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 bg-sky-600 text-white shadow">
+                            <i class="fa-solid fa-map"></i>
+                            <span class="hidden sm:inline">شەقام</span>
+                        </button>
+                        <button onclick="switchBasemap('satellite')" id="btnMapSatellite" class="basemap-btn px-2.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 text-slate-300 hover:text-white hover:bg-white/10">
+                            <i class="fa-solid fa-satellite"></i>
+                            <span class="hidden sm:inline">سەتەلایت</span>
+                        </button>
+                        <button onclick="switchBasemap('dark')" id="btnMapDark" class="basemap-btn px-2.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 text-slate-300 hover:text-white hover:bg-white/10">
+                            <i class="fa-solid fa-moon"></i>
+                            <span class="hidden sm:inline">تاریک</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- City Quick Selector Bar -->
+            <div id="cityNavBar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 pointer-events-auto"></div>
+
+            <!-- Filter Bar -->
+            <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pointer-events-auto">
+                <div class="glass rounded-2xl p-1 flex items-center gap-1 shadow-xl">
+                    <button onclick="setFilter('all')" id="filter-all" class="filter-btn px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 bg-white text-slate-900 shadow">
+                        <i class="fa-solid fa-layer-group"></i>
+                        <span>هەموویان</span>
+                    </button>
+                    <button onclick="setFilter('rain')" id="filter-rain" class="filter-btn px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 text-blue-300 hover:bg-blue-500/20">
+                        <i class="fa-solid fa-cloud-rain"></i>
+                        <span>باران</span>
+                    </button>
+                    <button onclick="setFilter('flood')" id="filter-flood" class="filter-btn px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 text-red-300 hover:bg-red-500/20">
+                        <i class="fa-solid fa-house-flood-water"></i>
+                        <span>لافاو</span>
+                    </button>
+                    <button onclick="setFilter('snow')" id="filter-snow" class="filter-btn px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 text-cyan-300 hover:bg-cyan-500/20">
+                        <i class="fa-solid fa-snowflake"></i>
+                        <span>بەفر</span>
+                    </button>
+                </div>
+                <button onclick="resetToAllKurdistan()" id="btnShowAllCities" class="hidden glass hover:bg-slate-800 text-sky-300 px-3 py-1.5 rounded-2xl text-xs font-bold items-center gap-1.5 shadow-xl transition">
+                    <i class="fa-solid fa-earth-asia"></i>
+                    <span>هەموو کوردستان</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- CITY DETAIL PANEL (Side Panel on Desktop / Bottom Sheet on Mobile) -->
+    <aside id="detailPanel" class="fixed bottom-0 left-0 right-0 md:bottom-auto md:top-[168px] md:left-4 md:right-auto md:w-[410px] z-[1001] transition-transform duration-300 ease-out translate-y-full md:translate-y-0 md:translate-x-[-125%]">
+        <div class="glass rounded-t-3xl md:rounded-3xl p-4 sm:p-5 shadow-2xl border border-white/15 max-h-[82vh] md:max-h-[calc(100vh-190px)] overflow-y-auto no-scrollbar">
+            
+            <!-- Mobile Handle -->
+            <div class="w-12 h-1.5 bg-white/25 rounded-full mx-auto mb-3 md:hidden" onclick="closeDetailPanel()"></div>
+
+            <!-- Panel Header -->
+            <div class="flex items-start justify-between gap-2 pb-3 border-b border-white/10">
+                <div>
+                    <h2 id="panelCityName" class="text-2xl font-extrabold text-white">سلێمانی</h2>
+                    <p id="panelWeatherMeta" class="text-xs text-slate-300 mt-0.5 flex flex-wrap items-center gap-2">
+                        <span id="panelStatusText">--</span>
+                        <span>•</span>
+                        <span id="panelTempText">--°C</span>
+                        <span>•</span>
+                        <span id="panelWindText">-- km/h</span>
+                    </p>
+                </div>
+                <button onclick="closeDetailPanel()" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-slate-300 hover:text-white transition shrink-0">
+                    <i class="fa-solid fa-xmark text-base"></i>
+                </button>
+            </div>
+
+            <!-- BIG CRYSTAL-CLEAR PERCENTAGE BARS -->
+            <div class="flex flex-col gap-2.5 my-4">
+                
+                <!-- Rain Probability Bar -->
+                <div class="bg-slate-900/75 rounded-2xl p-3.5 border border-blue-500/25">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <div class="flex items-center gap-2">
+                            <span class="w-7 h-7 rounded-lg bg-blue-500/20 text-blue-400 flex items-center justify-center"><i class="fa-solid fa-cloud-rain"></i></span>
+                            <span class="text-sm font-extrabold text-white">ئەگەری باران</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span id="panelRainLevel" class="text-[11px] font-bold px-2 py-0.5 rounded-full border bg-blue-500/20 text-blue-300">--</span>
+                            <span id="panelRainPct" class="text-xl font-extrabold text-blue-400">0%</span>
+                        </div>
+                    </div>
+                    <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden">
+                        <div id="panelRainBar" class="h-full bg-gradient-to-l from-blue-400 to-blue-600 rounded-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                    <div class="text-[11px] text-slate-400 mt-1.5 flex justify-between">
+                        <span>ئێستا: <b id="panelPrecipNow" class="text-slate-200">0 mm</b></span>
+                        <span>٢٤ کاتژمێر: <b id="panelPrecip24" class="text-slate-200">0 mm</b></span>
+                    </div>
+                </div>
+
+                <!-- Flood Probability Bar -->
+                <div class="bg-slate-900/75 rounded-2xl p-3.5 border border-red-500/25">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <div class="flex items-center gap-2">
+                            <span class="w-7 h-7 rounded-lg bg-red-500/20 text-red-400 flex items-center justify-center"><i class="fa-solid fa-house-flood-water"></i></span>
+                            <span class="text-sm font-extrabold text-white">ئەگەری لافاو</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span id="panelFloodLevel" class="text-[11px] font-bold px-2 py-0.5 rounded-full border bg-red-500/20 text-red-300">--</span>
+                            <span id="panelFloodPct" class="text-xl font-extrabold text-red-400">0%</span>
+                        </div>
+                    </div>
+                    <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden">
+                        <div id="panelFloodBar" class="h-full bg-gradient-to-l from-orange-400 to-red-600 rounded-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                    <p class="text-[11px] text-slate-400 mt-1.5">بەپێی بڕی بارانی ڕاستەقینە (mm) و نزمی و بەرزی تۆپۆگرافیای گەڕەکەکان</p>
+                </div>
+
+                <!-- Snow Probability Bar -->
+                <div class="bg-slate-900/75 rounded-2xl p-3.5 border border-cyan-500/25">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <div class="flex items-center gap-2">
+                            <span class="w-7 h-7 rounded-lg bg-cyan-500/20 text-cyan-300 flex items-center justify-center"><i class="fa-solid fa-snowflake"></i></span>
+                            <span class="text-sm font-extrabold text-white">ئەگەری بەفر</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span id="panelSnowLevel" class="text-[11px] font-bold px-2 py-0.5 rounded-full border bg-cyan-500/20 text-cyan-200">--</span>
+                            <span id="panelSnowPct" class="text-xl font-extrabold text-cyan-300">0%</span>
+                        </div>
+                    </div>
+                    <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden">
+                        <div id="panelSnowBar" class="h-full bg-gradient-to-l from-white to-cyan-400 rounded-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                    <div class="text-[11px] text-slate-400 mt-1.5 flex justify-between">
+                        <span>بەفری ٢٤ کاتژمێر: <b id="panelSnowCm" class="text-slate-200">0 cm</b></span>
+                        <span>پلەی گەرمی: <b id="panelSnowTemp" class="text-slate-200">--°C</b></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- DEDICATED AFFECTED NEIGHBORHOODS HIGHLIGHT BOX -->
+            <div class="bg-gradient-to-br from-slate-900/90 to-slate-800/80 rounded-2xl p-3.5 border border-sky-400/30 mb-4 space-y-2.5 shadow-inner">
+                <h3 class="text-xs font-extrabold text-sky-300 flex items-center gap-1.5 border-b border-white/10 pb-2">
+                    <i class="fa-solid fa-bullhorn"></i>
+                    ئەو گەڕەکانەی دەیانگرێتەوە لە <span id="affectedCityTitle">سلێمانی</span>
+                </h3>
+                
+                <!-- Flood summary -->
+                <div class="text-xs leading-relaxed">
+                    <span class="font-extrabold text-red-400"><i class="fa-solid fa-house-flood-water ml-1"></i>لافاو:</span>
+                    <span id="affectedFloodText" class="text-slate-200 mr-1">--</span>
+                </div>
+
+                <!-- Rain summary -->
+                <div class="text-xs leading-relaxed border-t border-white/5 pt-2">
+                    <span class="font-extrabold text-blue-400"><i class="fa-solid fa-cloud-rain ml-1"></i>باران:</span>
+                    <span id="affectedRainText" class="text-slate-200 mr-1">--</span>
+                </div>
+
+                <!-- Snow summary -->
+                <div class="text-xs leading-relaxed border-t border-white/5 pt-2">
+                    <span class="font-extrabold text-cyan-300"><i class="fa-solid fa-snowflake ml-1"></i>بەفر:</span>
+                    <span id="affectedSnowText" class="text-slate-200 mr-1">--</span>
+                </div>
+            </div>
+
+            <!-- Interactive Neighborhood Cards -->
+            <div class="pt-1">
+                <h3 class="text-xs font-extrabold text-slate-200 flex items-center justify-between mb-2.5">
+                    <span class="flex items-center gap-1.5">
+                        <i class="fa-solid fa-map-location-dot text-sky-400"></i>
+                        سەرجەم گەڕەک و ناوچەکان (کلیک بکە بۆ نیشاندان)
+                    </span>
+                    <span id="panelNeighborhoodCount" class="text-[10px] bg-white/10 px-2 py-0.5 rounded-full text-slate-300">0</span>
+                </h3>
+                <div id="panelNeighborhoodsList" class="flex flex-col gap-2"></div>
+            </div>
+
+        </div>
+    </aside>
+
+    <!-- TOAST -->
+    <div id="toast" class="fixed top-36 left-1/2 -translate-x-1/2 z-[2000] pointer-events-none opacity-0 transition-all duration-300">
+        <div class="glass rounded-full px-4 py-2 text-xs font-bold text-white shadow-2xl flex items-center gap-2 border border-sky-400/30">
+            <i class="fa-solid fa-circle-check text-emerald-400"></i>
+            <span id="toastText"></span>
+        </div>
+    </div>
+
+    <script>
+        // ============================================================
+        // 1. KURDISTAN CITIES & NEIGHBORHOODS WITH ACCURATE GPS COORDS
+        // ============================================================
+        const citiesData = [
+            {
+                id: 'sulaymaniyah', name: 'سلێمانی', lat: 35.5613, lng: 45.4304, zoom: 12,
+                neighborhoods: [
+                    { name: 'کانی سپیکە', lat: 35.5522, lng: 45.4585, floodFactor: 1.40, snowFactor: 1.0, note: 'ناوچەی نزمی شار' },
+                    { name: 'بەکرەجۆ', lat: 35.5450, lng: 45.3520, floodFactor: 1.35, snowFactor: 0.9, note: 'نزیک چەم و دەشت' },
+                    { name: 'گۆیژە', lat: 35.5980, lng: 45.4620, floodFactor: 0.60, snowFactor: 1.75, note: 'بەرزایی و شاخاوی' },
+                    { name: 'سەرچنار', lat: 35.5815, lng: 45.3945, floodFactor: 1.25, snowFactor: 1.0, note: 'سەرچاوەی ئاو' },
+                    { name: 'ڕاپەڕین', lat: 35.5765, lng: 45.3585, floodFactor: 1.15, snowFactor: 0.95, note: 'ڕۆژئاوای شار' },
+                    { name: 'تاسڵوجە', lat: 35.6010, lng: 45.3180, floodFactor: 1.10, snowFactor: 1.05, note: 'دەروازەی ڕۆژئاوا' },
+                    { name: 'زەرگەتە', lat: 35.5720, lng: 45.4090, floodFactor: 1.15, snowFactor: 1.0, note: 'ناوەندی شار' },
+                    { name: 'کانی با', lat: 35.5430, lng: 45.4690, floodFactor: 1.30, snowFactor: 0.95, note: 'ڕێڕەوی ئاو' },
+                    { name: 'قڕگە', lat: 35.5370, lng: 45.4290, floodFactor: 1.28, snowFactor: 0.95, note: 'باشووری شار' },
+                    { name: 'کوردسات', lat: 35.5610, lng: 45.4690, floodFactor: 1.15, snowFactor: 1.05, note: 'ڕۆژهەڵاتی شار' },
+                    { name: 'چوارباخ', lat: 35.5515, lng: 45.4335, floodFactor: 1.18, snowFactor: 1.0, note: 'ناوەندی شار' }
+                ]
+            },
+            {
+                id: 'chamchamal', name: 'چەمچەماڵ', lat: 35.5336, lng: 44.8342, zoom: 11,
+                neighborhoods: [
+                    { name: 'شۆڕش', lat: 35.5425, lng: 44.8685, floodFactor: 1.40, snowFactor: 0.85, note: 'نزیک چەم و نزم' },
+                    { name: 'تەکیە', lat: 35.6350, lng: 44.9500, floodFactor: 1.15, snowFactor: 1.05, note: 'ڕێگای سەرەکی' },
+                    { name: 'قادرکەرەم', lat: 35.1610, lng: 44.9800, floodFactor: 1.25, snowFactor: 0.70, note: 'دەشت و گەرمیان' },
+                    { name: 'سەنگاو', lat: 35.2910, lng: 45.1820, floodFactor: 0.90, snowFactor: 1.30, note: 'بەرزایی و شاخ' },
+                    { name: 'ئاغجەلەر', lat: 35.7140, lng: 44.7820, floodFactor: 1.05, snowFactor: 1.15, note: 'باکووری چەمچەماڵ' },
+                    { name: 'ناوەندی چەمچەماڵ', lat: 35.5340, lng: 44.8340, floodFactor: 1.22, snowFactor: 0.85, note: 'ناوەندی قەزا' },
+                    { name: 'چەرموو', lat: 35.5510, lng: 44.9120, floodFactor: 1.10, snowFactor: 0.90, note: 'ڕۆژهەڵاتی چەمچەماڵ' }
+                ]
+            },
+            {
+                id: 'erbil', name: 'هەولێر', lat: 36.1911, lng: 44.0091, zoom: 12,
+                neighborhoods: [
+                    { name: 'دارەتوو', lat: 36.1350, lng: 44.0410, floodFactor: 1.45, snowFactor: 0.80, note: 'مەترسی کۆبوونەوەی ئاو' },
+                    { name: 'قوشتەپە', lat: 36.0000, lng: 44.0350, floodFactor: 1.40, snowFactor: 0.75, note: 'دەشت و ڕێڕەوی ئاو' },
+                    { name: 'عەنکاوە', lat: 36.2280, lng: 43.9920, floodFactor: 1.05, snowFactor: 0.85, note: 'باکووری شار' },
+                    { name: 'سێتاقان', lat: 36.1945, lng: 44.0275, floodFactor: 1.15, snowFactor: 0.85, note: 'ناوەندی شار' },
+                    { name: 'تەعجیل', lat: 36.1885, lng: 44.0055, floodFactor: 1.20, snowFactor: 0.85, note: 'نزیک قەڵا' },
+                    { name: 'بەحرکە', lat: 36.2990, lng: 44.0320, floodFactor: 1.15, snowFactor: 0.95, note: 'باکووری هەولێر' },
+                    { name: 'شاوێس', lat: 36.2560, lng: 44.0880, floodFactor: 1.10, snowFactor: 0.95, note: 'ڕۆژهەڵات' },
+                    { name: 'پیرزین', lat: 36.2410, lng: 44.0950, floodFactor: 1.12, snowFactor: 0.95, note: 'دەرەوەی شار' },
+                    { name: 'هەڤاڵان', lat: 36.1610, lng: 44.0310, floodFactor: 1.25, snowFactor: 0.85, note: 'شەقامی ١٠٠ مەتری' },
+                    { name: 'مەنتکاوە', lat: 36.1890, lng: 44.0510, floodFactor: 1.18, snowFactor: 0.85, note: 'ڕۆژهەڵاتی شار' }
+                ]
+            },
+            {
+                id: 'duhok', name: 'دهۆک', lat: 36.8669, lng: 42.9885, zoom: 12,
+                neighborhoods: [
+                    { name: 'زاویتە', lat: 36.9050, lng: 43.1350, floodFactor: 0.65, snowFactor: 1.70, note: 'شاخاوی و بەفراوی' },
+                    { name: 'ماڵتا', lat: 36.8680, lng: 42.9520, floodFactor: 1.15, snowFactor: 1.0, note: 'ڕۆژئاوای شار' },
+                    { name: 'شاخکێ', lat: 36.8480, lng: 42.9550, floodFactor: 1.20, snowFactor: 1.0, note: 'باشووری ڕۆژئاوا' },
+                    { name: 'نزارکێ', lat: 36.8550, lng: 43.0250, floodFactor: 1.25, snowFactor: 1.05, note: 'نزیک چەم' },
+                    { name: 'کەمپینی زانکۆ', lat: 36.8630, lng: 42.9220, floodFactor: 1.05, snowFactor: 1.0, note: 'ڕۆژئاوای دهۆک' },
+                    { name: 'سێمێل', lat: 36.8580, lng: 42.8500, floodFactor: 1.20, snowFactor: 0.90, note: 'دەشتی سێمێل' }
+                ]
+            },
+            {
+                id: 'halabja', name: 'هەڵەبجە', lat: 35.1778, lng: 45.9861, zoom: 12,
+                neighborhoods: [
+                    { name: 'هەورامان', lat: 35.2420, lng: 46.1650, floodFactor: 0.60, snowFactor: 1.85, note: 'شاخاوی و بەرز' },
+                    { name: 'بیارە', lat: 35.2240, lng: 46.1180, floodFactor: 0.80, snowFactor: 1.50, note: 'دۆڵی شاخاوی' },
+                    { name: 'خورماڵ', lat: 35.3020, lng: 46.0380, floodFactor: 1.35, snowFactor: 1.05, note: 'نزیک سەرچاوەی زەڵم' },
+                    { name: 'سیروان', lat: 35.2150, lng: 45.8850, floodFactor: 1.25, snowFactor: 0.95, note: 'دەشتی شارەزوور' },
+                    { name: 'ناوەندی هەڵەبجە', lat: 35.1778, lng: 45.9861, floodFactor: 1.15, snowFactor: 1.05, note: 'ناوەندی پارێزگا' }
+                ]
+            },
+            {
+                id: 'kirkuk', name: 'کەرکووک', lat: 35.4681, lng: 44.3922, zoom: 12,
+                neighborhoods: [
+                    { name: 'ڕەحیماوا', lat: 35.4980, lng: 44.3820, floodFactor: 1.28, snowFactor: 0.55, note: 'شەقامە نزمەکان' },
+                    { name: 'شۆراو', lat: 35.5120, lng: 44.3750, floodFactor: 1.25, snowFactor: 0.55, note: 'باکووری شار' },
+                    { name: 'ئازادی', lat: 35.4790, lng: 44.4150, floodFactor: 1.18, snowFactor: 0.55, note: 'ناوەندی شار' },
+                    { name: 'ئیمام قاسم', lat: 35.4720, lng: 44.4050, floodFactor: 1.20, snowFactor: 0.55, note: 'گەڕەکی مێژوویی' },
+                    { name: 'تۆپزاوا', lat: 35.4210, lng: 44.3350, floodFactor: 1.22, snowFactor: 0.50, note: 'باشووری ڕۆژئاوا' },
+                    { name: 'چیمەن', lat: 35.5050, lng: 44.4850, floodFactor: 1.15, snowFactor: 0.65, note: 'ڕۆژهەڵاتی کەرکووک' }
+                ]
+            },
+            {
+                id: 'koya', name: 'کۆیە', lat: 36.0829, lng: 44.6287, zoom: 12,
+                neighborhoods: [
+                    { name: 'ناوەندی کۆیە', lat: 36.0829, lng: 44.6287, floodFactor: 1.15, snowFactor: 1.05, note: 'ناوەندی قەزا' },
+                    { name: 'تەق تەق', lat: 35.8850, lng: 44.5780, floodFactor: 1.32, snowFactor: 0.80, note: 'نزیک زێی بچووک' },
+                    { name: 'ئاشتی', lat: 35.9550, lng: 44.6220, floodFactor: 1.10, snowFactor: 0.90, note: 'باشووری کۆیە' }
+                ]
+            },
+            {
+                id: 'soran', name: 'سۆران', lat: 36.6532, lng: 44.5441, zoom: 11,
+                neighborhoods: [
+                    { name: 'ناوەندی سۆران', lat: 36.6532, lng: 44.5441, floodFactor: 1.18, snowFactor: 1.15, note: 'ناوەندی ئیدارە' },
+                    { name: 'خەلیفان', lat: 36.6020, lng: 44.4020, floodFactor: 1.25, snowFactor: 1.20, note: 'دۆڵی ڕوبار' },
+                    { name: 'ڕەواندز', lat: 36.6120, lng: 44.5250, floodFactor: 0.85, snowFactor: 1.45, note: 'شاخاوی' },
+                    { name: 'چۆمان', lat: 36.6360, lng: 44.8890, floodFactor: 0.70, snowFactor: 1.75, note: 'زۆر سارد و بەفراوی' },
+                    { name: 'حاجی ئۆمەران', lat: 36.6780, lng: 45.0550, floodFactor: 0.55, snowFactor: 1.95, note: 'بەرزترین خاڵی بەفر' }
+                ]
+            },
+            {
+                id: 'zakho', name: 'زاخۆ', lat: 37.1487, lng: 42.6859, zoom: 12,
+                neighborhoods: [
+                    { name: 'ناوەندی زاخۆ', lat: 37.1487, lng: 42.6859, floodFactor: 1.28, snowFactor: 0.95, note: 'دەوروبەری خابوور' },
+                    { name: 'باتیفا', lat: 37.1850, lng: 43.0050, floodFactor: 0.95, snowFactor: 1.35, note: 'شاخاوی' },
+                    { name: 'دەرکار', lat: 37.2150, lng: 42.7350, floodFactor: 0.90, snowFactor: 1.30, note: 'باکووری زاخۆ' },
+                    { name: 'ئیبراهیم خەلیل', lat: 37.1420, lng: 42.5650, floodFactor: 1.22, snowFactor: 0.85, note: 'دەروازەی سنووری' }
+                ]
+            }
+        ];
+
+        const liveData = {};
+        let activeFilter = 'all';
+        let selectedCityId = null;
+
+        // ============================================================
+        // 2. LEAFLET MAP SETUP
+        // ============================================================
+        const map = L.map('map', {
+            center: [36.05, 44.55],
+            zoom: 8,
+            zoomControl: false,
+            minZoom: 6,
+            maxZoom: 18
+        });
+
+        L.control.zoom({ position: 'bottomleft' }).addTo(map);
+
+        const basemaps = {
+            street: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OSM' }),
+            satellite: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18, attribution: '© Esri' }),
+            dark: L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { maxZoom: 19, attribution: '© CartoDB' })
+        };
+        const satelliteLabels = L.tileLayer('https://{s}.basemaps.cartocdn.com/light_only_labels/{z}/{x}/{y}{r}.png', { maxZoom: 19 });
+
+        let currentBasemap = 'street';
+        basemaps.street.addTo(map);
+
+        const citiesLayer = L.layerGroup().addTo(map);
+        const neighborhoodsLayer = L.layerGroup().addTo(map);
+
+        function switchBasemap(type) {
+            if (currentBasemap === type) return;
+            map.removeLayer(basemaps[currentBasemap]);
+            if (map.hasLayer(satelliteLabels)) map.removeLayer(satelliteLabels);
+            basemaps[type].addTo(map);
+            if (type === 'satellite') satelliteLabels.addTo(map);
+            currentBasemap = type;
+
+            document.querySelectorAll('.basemap-btn').forEach(b => {
+                b.classList.remove('bg-sky-600', 'text-white', 'shadow');
+                b.classList.add('text-slate-300');
+            });
+            const btn = document.getElementById(`btnMap${type.charAt(0).toUpperCase() + type.slice(1)}`);
+            btn.classList.add('bg-sky-600', 'text-white', 'shadow');
+            btn.classList.remove('text-slate-300');
+        }
+
+        // ============================================================
+        // 3. SCIENTIFIC HELPERS & KURDISH LABELS
+        // ============================================================
+        function getRainLevel(pct) {
+            if (pct >= 80) return { label: 'زۆر بەرز', cls: 'bg-blue-500/25 text-blue-300 border-blue-500/40' };
+            if (pct >= 60) return { label: 'بەرز', cls: 'bg-blue-500/20 text-blue-300 border-blue-500/35' };
+            if (pct >= 35) return { label: 'مامناوەند', cls: 'bg-sky-500/20 text-sky-300 border-sky-500/35' };
+            if (pct >= 15) return { label: 'نزم', cls: 'bg-slate-600/40 text-slate-300 border-slate-500/40' };
+            return { label: 'زۆر نزم', cls: 'bg-slate-700/50 text-slate-400 border-slate-600/40' };
+        }
+
+        function getFloodLevel(pct) {
+            if (pct >= 75) return { label: 'مەترسی زۆر بەرز', cls: 'bg-red-600/30 text-red-300 border-red-500/50' };
+            if (pct >= 50) return { label: 'مەترسی بەرز', cls: 'bg-orange-500/25 text-orange-300 border-orange-500/40' };
+            if (pct >= 25) return { label: 'مامناوەند', cls: 'bg-amber-500/25 text-amber-300 border-amber-500/40' };
+            if (pct >= 10) return { label: 'کەم', cls: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/35' };
+            return { label: 'ئاسایی', cls: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30' };
+        }
+
+        function getSnowLevel(pct) {
+            if (pct >= 70) return { label: 'زۆر بەرز', cls: 'bg-cyan-400/25 text-cyan-200 border-cyan-400/45' };
+            if (pct >= 45) return { label: 'بەرز', cls: 'bg-cyan-500/20 text-cyan-200 border-cyan-500/35' };
+            if (pct >= 20) return { label: 'مامناوەند', cls: 'bg-sky-500/20 text-sky-200 border-sky-500/35' };
+            return { label: 'نییە یان زۆر کەم', cls: 'bg-slate-700/50 text-slate-400 border-slate-600/40' };
+        }
+
+        function translateWmoCode(code) {
+            if (code === 0) return 'ساماڵ';
+            if (code <= 3) return 'هەوراوی';
+            if (code <= 48) return 'تەمومژ';
+            if (code <= 67) return 'باراناوی';
+            if (code <= 77) return 'بەفر';
+            if (code <= 82) return 'بارانی بەخوڕ';
+            if (code <= 86) return 'بەفری بەلێزم';
+            return 'هەورەبروسکە';
+        }
+
+        function computeCityProbs(apiCity) {
+            const temp = apiCity.current?.temperature_2m ?? 0;
+            const precipNow = apiCity.current?.precipitation ?? 0;
+            const snowNow = apiCity.current?.snowfall ?? 0;
+            const wind = apiCity.current?.wind_speed_10m ?? 0;
+            const code = apiCity.current?.weather_code ?? 0;
+
+            const hourlyProb = apiCity.hourly?.precipitation_probability?.slice(0, 24) || [0];
+            const hourlyPrecip = apiCity.hourly?.precipitation?.slice(0, 24) || [0];
+            const hourlySnow = apiCity.hourly?.snowfall?.slice(0, 24) || [0];
+
+            const rainProb = Math.min(100, Math.round(Math.max(...hourlyProb, 0)));
+            const totalPrecip24 = Number(hourlyPrecip.reduce((a, b) => a + b, 0).toFixed(1));
+            const peakHourlyPrecip = Math.max(...hourlyPrecip, precipNow);
+            const totalSnow24 = Number(hourlySnow.reduce((a, b) => a + b, 0).toFixed(1));
+
+            let floodProb = 0;
+            if (totalPrecip24 > 0.5 || peakHourlyPrecip > 0.5) {
+                floodProb = Math.round((totalPrecip24 * 2.3) + (peakHourlyPrecip * 9.5));
+            }
+            floodProb = Math.max(0, Math.min(100, floodProb));
+
+            let snowProb = 0;
+            if (totalSnow24 > 0 || snowNow > 0) {
+                snowProb = Math.min(100, Math.max(rainProb, Math.round(45 + totalSnow24 * 12)));
+            } else if (temp <= 2 && rainProb > 0) {
+                snowProb = Math.round(rainProb * (temp <= 0 ? 0.9 : 0.6));
+            } else if (temp <= 4 && rainProb >= 40) {
+                snowProb = Math.round(rainProb * 0.2);
+            }
+
+            return {
+                temp: Math.round(temp),
+                wind: Math.round(wind),
+                precipNow: Number(precipNow.toFixed(1)),
+                totalPrecip24,
+                totalSnow24,
+                statusText: translateWmoCode(code),
+                rainProb,
+                floodProb,
+                snowProb
+            };
+        }
+
+        function getRiskColor(type, pct) {
+            if (type === 'flood') {
+                if (pct >= 50) return '#ef4444';
+                if (pct >= 25) return '#f59e0b';
+                return '#10b981';
+            }
+            if (type === 'snow') {
+                if (pct >= 45) return '#e0f2fe';
+                if (pct >= 20) return '#38bdf8';
+                return '#64748b';
+            }
+            if (pct >= 60) return '#2563eb';
+            if (pct >= 30) return '#38bdf8';
+            return '#64748b';
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastText').textContent = msg;
+            toast.classList.remove('opacity-0');
+            toast.classList.add('opacity-100');
+            setTimeout(() => toast.classList.remove('opacity-100'), 2600);
+            setTimeout(() => toast.classList.add('opacity-0'), 2900);
+        }
+
+        // ============================================================
+        // 4. FETCH LIVE DATA FROM OPEN-METEO API
+        // ============================================================
+        async function fetchLiveWeather() {
+            const icon = document.getElementById('refreshIcon');
+            icon.classList.add('fa-spin');
+            document.getElementById('liveBannerText').textContent = 'داتای ڕاستەوخۆ وەردەگیرێت...';
+
+            try {
+                const lats = citiesData.map(c => c.lat).join(',');
+                const lngs = citiesData.map(c => c.lng).join(',');
+                const url = `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lngs}&current=temperature_2m,precipitation,snowfall,weather_code,wind_speed_10m&hourly=precipitation_probability,precipitation,snowfall&forecast_days=1&timezone=auto`;
+
+                const res = await fetch(url);
+                if (!res.ok) throw new Error('API Error');
+                const json = await res.json();
+                const list = Array.isArray(json) ? json : [json];
+
+                list.forEach((apiCity, idx) => {
+                    const city = citiesData[idx];
+                    if (city && apiCity) {
+                        liveData[city.id] = computeCityProbs(apiCity);
+                    }
+                });
+
+                const now = new Date();
+                const tStr = now.toLocaleTimeString('ku-IQ', { hour: '2-digit', minute: '2-digit' });
+                document.getElementById('liveBannerText').textContent = `داتاکان ڕاستەوخۆن (Open-Meteo) • دوایین نوێکردنەوە: ${tStr}`;
+                showToast('داتاکانی کەشوهەوا بە سەرکەوتوویی نوێ کرانەوە');
+            } catch (e) {
+                document.getElementById('liveBannerText').textContent = 'کێشەی پەیوەندی بە سێرڤەری Open-Meteo هەیە';
+                showToast('تکایە هێڵی ئینتەرنێت بپشکنە');
+            } finally {
+                icon.classList.remove('fa-spin');
+                renderCityMarkers();
+                if (selectedCityId) {
+                    const city = citiesData.find(c => c.id === selectedCityId);
+                    if (city) {
+                        renderNeighborhoodCircles(city);
+                        populateDetailPanel(city);
+                    }
+                }
+            }
+        }
+
+        // ============================================================
+        // 5. NAVIGATION, FILTERS & MAP RENDERING
+        // ============================================================
+        function buildCityNav() {
+            const nav = document.getElementById('cityNavBar');
+            nav.innerHTML = citiesData.map(c => `
+                <button onclick="selectCity('${c.id}')" class="glass hover:bg-slate-800 text-white px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition flex items-center gap-1.5 shadow-lg active:scale-95">
+                    <i class="fa-solid fa-location-dot text-sky-400 text-[10px]"></i>
+                    <span>${c.name}</span>
+                </button>
+            `).join('');
+        }
+
+        function setFilter(f) {
+            activeFilter = f;
+            document.querySelectorAll('.filter-btn').forEach(b => {
+                b.className = 'filter-btn px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ';
+                if (b.id === 'filter-rain') b.className += 'text-blue-300 hover:bg-blue-500/20';
+                else if (b.id === 'filter-flood') b.className += 'text-red-300 hover:bg-red-500/20';
+                else if (b.id === 'filter-snow') b.className += 'text-cyan-300 hover:bg-cyan-500/20';
+                else b.className += 'text-slate-200 hover:bg-white/10';
+            });
+
+            const activeBtn = document.getElementById(`filter-${f}`);
+            if (f === 'all') activeBtn.className = 'filter-btn px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 bg-white text-slate-900 shadow';
+            if (f === 'rain') activeBtn.className = 'filter-btn px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 bg-blue-600 text-white shadow';
+            if (f === 'flood') activeBtn.className = 'filter-btn px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 bg-red-600 text-white shadow';
+            if (f === 'snow') activeBtn.className = 'filter-btn px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 bg-cyan-600 text-white shadow';
+
+            renderCityMarkers();
+            if (selectedCityId) {
+                const city = citiesData.find(c => c.id === selectedCityId);
+                if (city) renderNeighborhoodCircles(city);
+            }
+        }
+
+        function renderCityMarkers() {
+            citiesLayer.clearLayers();
+            citiesData.forEach(city => {
+                const d = liveData[city.id] || { temp: '--', rainProb: 0, floodProb: 0, snowProb: 0, statusText: 'بارکردن...' };
+
+                let badgeHtml = '';
+                if (activeFilter === 'rain') {
+                    badgeHtml = `<span class="text-[11px] font-extrabold text-blue-300">باران ${d.rainProb}%</span>`;
+                } else if (activeFilter === 'flood') {
+                    badgeHtml = `<span class="text-[11px] font-extrabold text-red-400">لافاو ${d.floodProb}%</span>`;
+                } else if (activeFilter === 'snow') {
+                    badgeHtml = `<span class="text-[11px] font-extrabold text-cyan-300">بەفر ${d.snowProb}%</span>`;
+                } else {
+                    badgeHtml = `
+                        <div class="flex items-center gap-1.5 text-[10px] font-bold">
+                            <span class="text-blue-300">باران ${d.rainProb}%</span>
+                            <span class="text-slate-500">|</span>
+                            <span class="text-red-300">لافاو ${d.floodProb}%</span>
+                            <span class="text-slate-500">|</span>
+                            <span class="text-cyan-300">بەفر ${d.snowProb}%</span>
+                        </div>`;
+                }
+
+                const icon = L.divIcon({
+                    className: 'custom-city-card-icon',
+                    html: `<div class="city-marker-card">
+                                <div class="flex items-center gap-1.5">
+                                    <span class="text-xs font-extrabold text-white">${city.name}</span>
+                                    <span class="text-[11px] font-bold text-amber-300">${d.temp}°</span>
+                                </div>
+                                ${badgeHtml}
+                           </div>`,
+                    iconSize: [0, 0],
+                    iconAnchor: [0, 0]
+                });
+
+                L.marker([city.lat, city.lng], { icon })
+                    .addTo(citiesLayer)
+                    .on('click', () => selectCity(city.id));
+            });
+        }
+
+        function renderNeighborhoodCircles(city) {
+            neighborhoodsLayer.clearLayers();
+            const d = liveData[city.id] || { temp: 0, rainProb: 0, floodProb: 0, snowProb: 0 };
+
+            city.neighborhoods.forEach(n => {
+                const nRain = d.rainProb;
+                const nFlood = Math.min(100, Math.round(d.floodProb * n.floodFactor));
+                const nSnow = Math.min(100, Math.round(d.snowProb * n.snowFactor));
+
+                const metricType = activeFilter === 'all' ? 'flood' : activeFilter;
+                const metricPct = metricType === 'rain' ? nRain : (metricType === 'snow' ? nSnow : nFlood);
+                const color = getRiskColor(metricType, metricPct);
+
+                const circle = L.circle([n.lat, n.lng], {
+                    radius: 850,
+                    color: color,
+                    weight: 2,
+                    fillColor: color,
+                    fillOpacity: 0.25
+                }).addTo(neighborhoodsLayer);
+
+                const popupHtml = `
+                    <div class="p-2 min-w-[200px] text-right" dir="rtl">
+                        <div class="flex items-center justify-between border-b border-white/10 pb-1.5 mb-2">
+                            <b class="text-sm text-white">${n.name}</b>
+                            <span class="text-[10px] text-slate-300">${n.note}</span>
+                        </div>
+                        <div class="space-y-1 text-xs">
+                            <div class="flex justify-between"><span>ئەگەری باران:</span><b class="text-blue-400">${nRain}%</b></div>
+                            <div class="flex justify-between"><span>ئەگەری لافاو:</span><b class="text-red-400">${nFlood}%</b></div>
+                            <div class="flex justify-between"><span>ئەگەری بەفر:</span><b class="text-cyan-300">${nSnow}%</b></div>
+                            <div class="flex justify-between border-t border-white/10 pt-1 mt-1"><span>پلەی گەرمی:</span><b class="text-amber-300">${d.temp}°C</b></div>
+                        </div>
+                    </div>
+                `;
+                circle.bindPopup(popupHtml);
+
+                const labelIcon = L.divIcon({
+                    className: 'neighborhood-label-icon',
+                    html: `<div class="neighborhood-label">${n.name}</div>`,
+                    iconSize: [0, 0],
+                    iconAnchor: [0, 12]
+                });
+                L.marker([n.lat, n.lng], { icon: labelIcon, interactive: false }).addTo(neighborhoodsLayer);
+            });
+        }
+
+        // ============================================================
+        // 6. CITY SELECTION & AFFECTED NEIGHBORHOODS SUMMARY
+        // ============================================================
+        function selectCity(cityId) {
+            const city = citiesData.find(c => c.id === cityId);
+            if (!city) return;
+            selectedCityId = cityId;
+            document.getElementById('btnShowAllCities').classList.remove('hidden');
+            document.getElementById('btnShowAllCities').classList.add('flex');
+
+            map.flyTo([city.lat, city.lng], city.zoom, { duration: 1.0 });
+            renderNeighborhoodCircles(city);
+            populateDetailPanel(city);
+
+            const panel = document.getElementById('detailPanel');
+            panel.classList.remove('translate-y-full', 'md:translate-x-[-125%]');
+            panel.classList.add('translate-y-0', 'md:translate-x-0');
+        }
+
+        function focusNeighborhood(lat, lng, name) {
+            map.flyTo([lat, lng], 14, { duration: 0.9 });
+            showToast(`نیشاندانی گەڕەکی ${name}`);
+        }
+
+        function populateDetailPanel(city) {
+            const d = liveData[city.id] || { temp: 0, wind: 0, statusText: '--', rainProb: 0, floodProb: 0, snowProb: 0, precipNow: 0, totalPrecip24: 0, totalSnow24: 0 };
+
+            document.getElementById('panelCityName').textContent = city.name;
+            document.getElementById('affectedCityTitle').textContent = city.name;
+            document.getElementById('panelStatusText').textContent = d.statusText;
+            document.getElementById('panelTempText').textContent = `${d.temp}°C`;
+            document.getElementById('panelWindText').textContent = `با: ${d.wind} km/h`;
+
+            // Bars
+            const rainLvl = getRainLevel(d.rainProb);
+            document.getElementById('panelRainPct').textContent = `${d.rainProb}%`;
+            document.getElementById('panelRainLevel').textContent = rainLvl.label;
+            document.getElementById('panelRainLevel').className = `text-[11px] font-bold px-2 py-0.5 rounded-full border ${rainLvl.cls}`;
+            document.getElementById('panelRainBar').style.width = `${d.rainProb}%`;
+            document.getElementById('panelPrecipNow').textContent = `${d.precipNow} mm`;
+            document.getElementById('panelPrecip24').textContent = `${d.totalPrecip24} mm`;
+
+            const floodLvl = getFloodLevel(d.floodProb);
+            document.getElementById('panelFloodPct').textContent = `${d.floodProb}%`;
+            document.getElementById('panelFloodLevel').textContent = floodLvl.label;
+            document.getElementById('panelFloodLevel').className = `text-[11px] font-bold px-2 py-0.5 rounded-full border ${floodLvl.cls}`;
+            document.getElementById('panelFloodBar').style.width = `${d.floodProb}%`;
+
+            const snowLvl = getSnowLevel(d.snowProb);
+            document.getElementById('panelSnowPct').textContent = `${d.snowProb}%`;
+            document.getElementById('panelSnowLevel').textContent = snowLvl.label;
+            document.getElementById('panelSnowLevel').className = `text-[11px] font-bold px-2 py-0.5 rounded-full border ${snowLvl.cls}`;
+            document.getElementById('panelSnowBar').style.width = `${d.snowProb}%`;
+            document.getElementById('panelSnowCm').textContent = `${d.totalSnow24} cm`;
+            document.getElementById('panelSnowTemp').textContent = `${d.temp}°C`;
+
+            // Compute each neighborhood
+            const nStats = city.neighborhoods.map(n => ({
+                ...n,
+                rain: d.rainProb,
+                flood: Math.min(100, Math.round(d.floodProb * n.floodFactor)),
+                snow: Math.min(100, Math.round(d.snowProb * n.snowFactor))
+            }));
+
+            // Dedicated "ئەو گەڕەکانەی دەیانگرێتەوە" Kurdish sentences
+            const floodAffected = nStats.filter(n => n.flood >= 15).sort((a, b) => b.flood - a.flood);
+            document.getElementById('affectedFloodText').textContent = floodAffected.length > 0
+                ? `ئەو گەڕەکانەی زیاتر ئەگەری لافاو دەیانگرێتەوە: ${floodAffected.map(n => `${n.name} (${n.flood}%)`).join('، ')}.`
+                : 'لە ئێستادا هیچ گەڕەکێک لە مەترسیی بەرزی لافاودا نییە، هەموو گەڕەکەکان سەلامەتن.';
+
+            document.getElementById('affectedRainText').textContent = d.rainProb > 0
+                ? `باران سەرجەم گەڕەکەکانی ${city.name} دەگرێتەوە بە ڕێژەی ${d.rainProb}% (${rainLvl.label}).`
+                : `لە ئێستادا ئەگەری بارانبارین لە گەڕەکەکانی ${city.name} 0% یە.`;
+
+            const snowAffected = nStats.filter(n => n.snow >= 15).sort((a, b) => b.snow - a.snow);
+            document.getElementById('affectedSnowText').textContent = snowAffected.length > 0
+                ? `ئەو ناوچانەی ئەگەری بەفر دەیانگرێتەوە: ${snowAffected.map(n => `${n.name} (${n.snow}%)`).join('، ')}.`
+                : 'لە ئێستادا هیچ گەڕەکێک ئەگەری بەفربارینی نییە.';
+
+            // Interactive Neighborhood Cards
+            document.getElementById('panelNeighborhoodCount').textContent = `${nStats.length} گەڕەک`;
+            const listEl = document.getElementById('panelNeighborhoodsList');
+            listEl.innerHTML = nStats.map(n => `
+                <button onclick="focusNeighborhood(${n.lat}, ${n.lng}, '${n.name}')" class="text-right w-full bg-slate-900/65 hover:bg-slate-800/90 rounded-2xl p-3 border border-white/10 hover:border-sky-400/40 transition active:scale-[0.99]">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-extrabold text-white flex items-center gap-1.5">
+                            <i class="fa-solid fa-location-dot text-sky-400 text-[10px]"></i>
+                            ${n.name}
+                        </span>
+                        <span class="text-[10px] text-slate-400">${n.note}</span>
+                    </div>
+                    <div class="grid grid-cols-4 gap-1.5 text-center">
+                        <div class="bg-blue-500/10 border border-blue-500/20 rounded-xl py-1">
+                            <div class="text-[9px] text-blue-300">باران</div>
+                            <div class="text-xs font-extrabold text-blue-400">${n.rain}%</div>
+                        </div>
+                        <div class="bg-red-500/10 border border-red-500/20 rounded-xl py-1">
+                            <div class="text-[9px] text-red-300">لافاو</div>
+                            <div class="text-xs font-extrabold text-red-400">${n.flood}%</div>
+                        </div>
+                        <div class="bg-cyan-500/10 border border-cyan-500/20 rounded-xl py-1">
+                            <div class="text-[9px] text-cyan-200">بەفر</div>
+                            <div class="text-xs font-extrabold text-cyan-300">${n.snow}%</div>
+                        </div>
+                        <div class="bg-amber-500/10 border border-amber-500/20 rounded-xl py-1">
+                            <div class="text-[9px] text-amber-200">گەرمی</div>
+                            <div class="text-xs font-extrabold text-amber-300">${d.temp}°</div>
+                        </div>
+                    </div>
+                </button>
+            `).join('');
+        }
+
+        function closeDetailPanel() {
+            const panel = document.getElementById('detailPanel');
+            panel.classList.add('translate-y-full', 'md:translate-x-[-125%]');
+            panel.classList.remove('translate-y-0', 'md:translate-x-0');
+        }
+
+        function resetToAllKurdistan() {
+            selectedCityId = null;
+            neighborhoodsLayer.clearLayers();
+            closeDetailPanel();
+            document.getElementById('btnShowAllCities').classList.add('hidden');
+            document.getElementById('btnShowAllCities').classList.remove('flex');
+            map.flyTo([36.05, 44.55], 8, { duration: 1.0 });
+        }
+
+        // ============================================================
+        // 7. INITIALIZE
+        // ============================================================
+        window.onload = function() {
+            buildCityNav();
+            renderCityMarkers();
+            fetchLiveWeather();
+        };
+    </script>
+</body>
+</html>
+```
